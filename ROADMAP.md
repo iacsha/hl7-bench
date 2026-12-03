@@ -71,6 +71,41 @@ message mid-lookup.
 
 ## Settled
 
+### Double-click launcher, the guide page, per-interface history
+
+Asked for on 2026-12-03 after the first real overlay change: too many
+PowerShell steps between "I have their class" and "the page is open", and no
+revision control for the classes of each interface.
+
+`Tools/hl7-bench.cmd` + `launch.ts`: first run unpacks the newest
+`hl7-bench-*.zip` from the incoming folder with Windows' own tar.exe
+(`--adopt` records it); later runs offer newer zips and PortableGit, staged
+beside the live copy and swapped by rename, previous kept, restored on
+failure. Every path it touches is guarded to `hl7-bench*` / `PortableGit*`
+folders. `/guide` (guide.html, guide-routes.ts, setup-core.ts) is the run
+book as a page: dropped files, engine and DocType checks, schema XML import
+through `EnsLib.HL7.SchemaXML.Import`, and the History panel over `vcs.ts`
+(argv-only git, paths kept inside the folder, revisions checked before they
+reach git). Proven end to end on Windows 11: first run to page in 18 s, real
+PortableGit 2.56.1, revisions with CRLF kept, an IRIS that is not there shown
+on the page instead of ending the server.
+
+Not yet run against a real IRIS from the page: the DocType picker and schema
+import are proven only on their failure path.
+
+### Overlay appends: a whole segment onto the message their class sends
+
+Also 2026-12-03: "copy the entire OBR to the last OBX of the MDM", on a PROD
+class a senior engineer edits on promotion, so re-emitting from a spec was
+not an option. `appends: [{ copy, as, setId }]` walks the incoming message's
+segments by name for the first `copy`, renames it, sets field 1 to the
+highest existing `as`-1 plus one, and appends it last. Path-free, so it works
+when the class reads one DocType and sends another, which also answers the
+"unknown" below for this case. Proven on the IRIS lab against a DFT-to-MDM
+build class: output identical to the golden, the OBR's fields past OBX-25
+kept. The spec side has the same move as `seedFrom` on a `wholeSegment`
+block, for the bench and the inline and build process.
+
 ### Change a class somebody else wrote: the overlay
 
 Asked for on 2026-11-04 by the person the bench is for, after an afternoon of

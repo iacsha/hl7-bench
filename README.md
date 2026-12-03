@@ -78,6 +78,38 @@ that machine is not available.
 
 ---
 
+## Start here on Windows: double-click
+
+Each interface gets its own folder (`C:\HL7-Workspace\<Interface>\`) holding
+`bun.exe`, a `.env` for your local IRIS, and `hl7-bench.cmd` (from `Tools\`).
+New versions of the bench, and PortableGit, arrive in `C:\HL7-Workspace\incoming\`.
+
+Double-click `hl7-bench.cmd`. The first time, it unpacks the newest bench zip
+into the folder and installs portable git into `C:\HL7-Workspace\tools\`; after
+that it offers each newer zip it finds, keeping the previous version as a
+backup. Then it starts the tools page and opens the browser. No PowerShell, no
+admin rights. Details: [docs/WINDOWS-LAUNCHER.md](docs/WINDOWS-LAUNCHER.md).
+
+On the tools page, **Guide** walks a change to a class somebody else wrote, one
+step at a time, each step checking itself:
+
+1. drop in their class (a Studio export) and a real message;
+2. check this PC's IRIS knows the DocType, and load the schema export if not;
+3. save a starting revision of their class;
+4. open the change page: field changes, or whole segments appended (an OBR
+   carried as the last OBX), run before and after in IRIS, save the modified
+   class;
+5. save the change as a revision, after seeing exactly what changed;
+6. deploy, from a checklist.
+
+Each interface folder is its own **local git repository** (PortableGit, no
+install). The History panel lists revisions, shows what each changed, and puts
+a file back. Messages (`*.hl7`, patient data) and `.env` stay out of history.
+Nothing is ever pushed anywhere. The same steps on paper:
+[RUNBOOK.md](RUNBOOK.md).
+
+---
+
 ## Two ways to run it
 
 ### GUI
@@ -807,12 +839,20 @@ fixed. That is usually what you want, right up until it is not.
 | `gate.ts` | would this message get through: the gate, clause by clause |
 | `serialize.ts` | prints a spec back into `transform.ts`, so the GUI can save |
 | `gui.ts` + `gui.html` | the local browser spec editor |
+| `home.ts` + `home.html` | the tools page (:7316): every command as a form |
+| `guide.html` + `guide-routes.ts` | the guide (`/guide`): change a class somebody else wrote, step by step |
+| `setup-core.ts` | engine, DocType and schema-import checks for the guide |
+| `vcs.ts` | per-interface revision history over plain git, local only |
+| `overlay.ts` + `overlay-core.ts` | change a class somebody else wrote: field changes and appended segments (OVERLAY.md) |
+| `launch.ts` + `Tools/hl7-bench.cmd` | double-click launcher: first-run unpack, updates and PortableGit from incoming, opens the page |
+| `gitpath.ts` | which git: `HL7_BENCH_GIT`, the portable copy, or PATH |
+| `RUNBOOK.md` | the guide's steps on paper |
 | `toolbox.ts` | flat-record extraction and its field trace |
 | `log.ts` | the log switch. Off unless `HL7_BENCH_LOG` says otherwise |
 | `specpath.ts` | which file holds the spec. Resolves `HL7_BENCH_TRANSFORM`, no side effects |
 | `specfile.ts` | loads that file, and fails closed if it is missing or is not a spec module |
 | `hooks/pre-push` | refuses a push that would publish a real interface. `git config core.hooksPath hooks` |
-| `*.test.ts` + `emit/*.test.ts` | 440 tests across 13 files |
+| `*.test.ts` + `emit/*.test.ts` | 1401 tests across 48 files |
 | `sample.hl7` | synthetic ADT^A01 |
 | `classify.ts` | diff what you have against what you want |
 | `patterns.ts` | twelve moves, each with its IRIS DTL |

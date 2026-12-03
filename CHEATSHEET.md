@@ -43,7 +43,9 @@ Ctrl+C on `home.ts` stops everything it started.
 
 ## Changing a class somebody else wrote
 
-No spec involved. See OVERLAY.md.
+No spec involved. On Windows, double-click `hl7-bench.cmd` in the interface
+folder and choose **Guide**: it walks every step below and keeps revisions
+(RUNBOOK.md). See OVERLAY.md.
 
 | You want | Run |
 |---|---|
@@ -52,6 +54,8 @@ No spec involved. See OVERLAY.md.
 | Write the modified class | `bun overlay.ts .\Their.cls messages\real.hl7 -o .\Their.modified.cls` (or Save in the page) |
 | No IRIS on this box | add `--schema map.txt` (a pasted `zw ^EnsHL7.Schema(...,"map")`) |
 | Just run their class as it is | `bun engine.ts messages\real.hl7 --script .\Their.cls --doctype Vendor:ADT_A01` |
+| Append a whole segment (OBR as the last OBX) | `"appends": [{ "copy": "OBR", "as": "OBX" }]` in the changes file, or **+ add segment** on the page |
+| Start the tools page and browser, check for updates | double-click `hl7-bench.cmd`, or `bun hl7-bench\launch.ts` |
 
 ---
 
