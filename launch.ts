@@ -60,6 +60,8 @@ export interface Args {
   noBrowser: boolean;
   shortcut: boolean;
   help: boolean;
+  /** Record the newest zip in incoming as the installed one (the .cmd just unpacked it). */
+  adopt?: boolean;
   port?: number;
 }
 
@@ -72,6 +74,7 @@ export const USAGE = `usage: bun hl7-bench\\launch.ts [options]
   --port N       port for the home page (1-65535, default ${DEFAULT_PORT})
   --no-browser   do not open the browser
   --shortcut     put a double-click launcher on the Desktop, then exit
+  --adopt        record the newest zip in incoming as installed (first run, after the .cmd unpacked it)
   --help         this text`;
 
 export function parseArgs(argv: string[]): ParsedArgs {
@@ -82,6 +85,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     else if (a === "--no-update") args.noUpdate = true;
     else if (a === "--no-browser") args.noBrowser = true;
     else if (a === "--shortcut") args.shortcut = true;
+    else if (a === "--adopt") args.adopt = true;
     else if (a === "--help" || a === "-h") args.help = true;
     else if (a === "--port") {
       const v = argv[++i];
@@ -687,6 +691,16 @@ async function main(argv: string[]): Promise<number> {
 
   const incoming = incomingDir(workspace, process.env);
   const tools = toolsDir(incoming, process.env);
+
+  if (args.adopt) {
+    // First run: hl7-bench.cmd unpacked the newest zip itself because there was no
+    // launch.ts yet. Record it, so the update check does not offer the same zip again.
+    const newest = pickNewest(incoming, ZIP_PATTERN);
+    if (newest && !readRecord(join(BENCH, ".installed.json"), "zip")) {
+      writeFileSync(join(BENCH, ".installed.json"), recordJson("zip", newest));
+      console.log(`Installed ${newest.name} (first run).`);
+    }
+  }
 
   if (!args.noUpdate) {
     // A failed check must not stop the bench from starting; say what went wrong and carry on.
