@@ -26,7 +26,7 @@ import { irisFailuresThrow } from "./iris-session";
 // Show IRIS failures in the page; never exit the server over one.
 irisFailuresThrow();
 import { allowed } from "./home-tools";
-import { describe, type Overlay, type SchemaMap } from "./overlay-core";
+import { describe, describeAppend, type Overlay, type SchemaMap } from "./overlay-core";
 import { evaluate, explainRun, loadSchema, openSession, readText, writeOverlay, type Session } from "./overlay";
 
 const argv = process.argv.slice(2).filter((a) => a !== "gui");
@@ -80,6 +80,7 @@ function fromPage(o: Partial<Overlay> | undefined): Overlay {
     method: o?.method || session.overlay.method,
     anchor: o?.anchor ?? session.overlay.anchor,
     changes: Array.isArray(o?.changes) ? o!.changes : [],
+    appends: Array.isArray(o?.appends) ? o!.appends : [],
   };
 }
 
@@ -129,6 +130,7 @@ const server = Bun.serve({
         return json({
           ...r,
           described: o.changes.map((c) => { try { return describe(c); } catch { return ""; } }),
+          describedAppends: (o.appends ?? []).map((a) => describeAppend(a)),
           runNotes: run && r.before && r.after ? [explainRun("Before", r.before), explainRun("After", r.after)].filter(Boolean) : [],
           ms: Math.round(performance.now() - t0),
         });

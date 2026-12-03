@@ -89,6 +89,9 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
       <h2>Changes <button id="add">+ add change</button></h2>
       <div id="changes"></div>
       <p class="hint">Each change goes into the marked block just above the line that sends the message. Their code is not touched.</p>
+      <h2>Segments added <button id="add-seg">+ add segment</button></h2>
+      <div id="appends"></div>
+      <p class="hint">A whole segment from the message as it arrived, copied to the END of the message the class sends. Copy OBR as OBX to carry the order as the last OBX.</p>
     </section>
 
     <section>
@@ -249,10 +252,43 @@ function renderChanges() {
   });
 }
 
+function renderAppends() {
+  const host = $("appends");
+  host.innerHTML = "";
+  const list = overlay.appends || [];
+  if (list.length === 0) {
+    host.innerHTML = `<p class="hint">None. Add one to copy a whole incoming segment onto the end of the outgoing message.</p>`;
+  }
+  list.forEach((a, n) => {
+    const card = document.createElement("div");
+    card.className = "change";
+    const said = (last && last.describedAppends && last.describedAppends[n]) || `segment ${n + 1}`;
+    card.innerHTML = `
+      <div class="top"><span class="said">${esc(said)}</span><button class="link" data-del>remove</button></div>
+      <div class="row"><label>copy segment</label><input data-k="copy" list="segs" placeholder="OBR" value="${esc(a.copy || "")}"></div>
+      <div class="row"><label>deliver as</label><input data-k="as" placeholder="OBX" value="${esc(a.as || "")}"></div>
+      <div class="row"><label>note</label><input data-k="note" placeholder="why (becomes a comment)" value="${esc(a.note || "")}"></div>
+      <div class="checks">
+        <label><input type="checkbox" data-k="setId" ${a.setId === false ? "" : "checked"}> number it next: field 1 = highest existing + 1</label>
+      </div>`;
+    card.querySelector("[data-del]").onclick = () => { list.splice(n, 1); changed(true); };
+    card.querySelectorAll("input").forEach((el) => {
+      el.addEventListener(el.type === "checkbox" ? "change" : "input", () => {
+        const k = el.dataset.k;
+        if (k === "copy" || k === "as") a[k] = el.value.trim().toUpperCase();
+        else if (k === "note") { if (el.value) a.note = el.value; else delete a.note; }
+        else if (k === "setId") { if (el.checked) delete a.setId; else a.setId = false; }
+        changed(false);
+      });
+    });
+    host.appendChild(card);
+  });
+}
+
 let timer = null;
 function changed(rerender) {
   $("json").value = JSON.stringify(overlay, null, 2);
-  if (rerender) renderChanges();
+  if (rerender) { renderChanges(); renderAppends(); }
   lastAfter = null;
   clearTimeout(timer);
   timer = setTimeout(preview, 300);
@@ -360,10 +396,12 @@ async function load(refresh) {
   $("segs").innerHTML = state.schema.segments.map((s) => `<option value="${s}-">`).join("");
   $("json").value = JSON.stringify(overlay, null, 2);
   renderChanges();
+  renderAppends();
   preview();
 }
 
 $("add").onclick = () => { overlay.changes.push({ target: "", from: blank("copy") }); changed(true); };
+$("add-seg").onclick = () => { (overlay.appends = overlay.appends || []).push({ copy: "", as: "" }); changed(true); };
 $("run").onclick = run;
 $("save").onclick = save;
 $("reschema").onclick = () => load(true);

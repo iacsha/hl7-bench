@@ -83,6 +83,42 @@ export interface Overlay {
    */
   anchor?: number;
   changes: Change[];
+  /** Whole segments added to the end of the outgoing message, after the changes. */
+  appends?: Append[];
+}
+
+/**
+ * One whole segment added to the outgoing message: the first `copy` segment of
+ * the message as it arrived, renamed `as`, appended at the END of the message
+ * the class sends.
+ *
+ * Path-free on purpose. The source segment is found by walking the incoming
+ * message's segments by name, and the set id by walking the outgoing one's, so
+ * it works when the class reads one DocType and sends another (a DFT in, an MDM
+ * out) and when the schema puts the segment inside a group. A schema path that
+ * does not resolve reads "" and says nothing; a walk by name cannot miss.
+ */
+export interface Append {
+  /** Segment id to copy from the message as it arrived, e.g. "OBR". The first one. */
+  copy: string;
+  /** Segment id it is delivered as, e.g. "OBX". The same id copies it unchanged. */
+  as: string;
+  /**
+   * Set field 1 to the highest `<as>`-1 already in the outgoing message, plus
+   * one ("OBX|45|" after OBX 44). Default true. False keeps the source's own
+   * field 1.
+   */
+  setId?: boolean;
+  /** Why. Printed as a comment above the generated lines. */
+  note?: string;
+}
+
+const SEG_ID = /^[A-Z][A-Z0-9]{2}$/;
+
+/** Describe an append in words, for the comment above it and the notes pane. */
+export function describeAppend(a: Append): string {
+  const id = a.setId === false ? `, ${a.as}-1 as it came` : `, ${a.as}-1 = highest ${a.as}-1 + 1`;
+  return `append ${a.copy === a.as ? a.copy : `${a.copy} as ${a.as}`} at the end (first ${a.copy}, copied whole${id})`;
 }
 
 /** What the structure map says about where segments live. */
@@ -277,6 +313,16 @@ function pathsOf(from: Source): string[] {
 /** Problems that stop generation, one sentence each. */
 export function validateOverlay(o: Overlay, schema?: SchemaMap): string[] {
   const problems: string[] = [];
+  (o.appends ?? []).forEach((a, n) => {
+    const at = `append ${n + 1}`;
+    for (const [k, v] of [["copy", a.copy], ["as", a.as]] as const) {
+      if (!SEG_ID.test(v ?? "")) problems.push(`${at}: ${k} must be a segment id like OBR, not "${v ?? ""}".`);
+      else if (v === "MSH") problems.push(`${at}: ${k} is MSH. A message has one MSH, and its field numbers run one off every other segment's.`);
+    }
+    if (schema && SEG_ID.test(a.copy ?? "") && !schema.segments.has(a.copy)) {
+      problems.push(`${at}: ${a.copy} is not in ${schema.docType}, so no message of that type carries one to copy. Check the segment id.`);
+    }
+  });
   if (!o.docType || !o.docType.includes(":")) problems.push(`docType must be <category>:<structure>, e.g. Vendor:ADT_A01.`);
   o.changes.forEach((c, n) => {
     const at = `change ${n + 1} (${c.target || "no target"})`;
@@ -386,7 +432,7 @@ export function generate(
 
   const lines: string[] = [];
   const notes: string[] = [];
-  lines.push(`${ind}${BEGIN} (${o.changes.length}) from ${changesFile}. Edit there and re-apply; do not edit by hand.`);
+  lines.push(`${ind}${BEGIN} (${o.changes.length + (o.appends ?? []).length}) from ${changesFile}. Edit there and re-apply; do not edit by hand.`);
   o.changes.forEach((c, n) => {
     const v = `hb${st.temp++}`;
     lines.push(`${ind}//${describe(c)}${c.note ? ` -- ${c.note.replace(/\s+/g, " ")}` : ""}`);
@@ -418,6 +464,34 @@ export function generate(
         (guarded ? `nothing is written when ${seg} is not in the outgoing message.` : `writes even when ${seg} is absent, which creates it.`),
     );
   });
+
+  // Appends, after the field changes, so a change never writes into a segment
+  // that was not in the message the class built.
+  for (const a of o.appends ?? []) {
+    const [text, i, seg, max, made, sc] = [0, 1, 2, 3, 4, 5].map(() => `hb${st.temp++}`);
+    const check = (expr: string) => (style.writes === "unchecked" ? `Do ${expr}` : `$$$ThrowOnError(${expr})`);
+    lines.push(`${ind}//${describeAppend(a)}${a.note ? ` -- ${a.note.replace(/\s+/g, " ")}` : ""}`);
+    lines.push(
+      `${ind}Set ${text} = ""`,
+      `${ind}For ${i}=1:1:${req}.SegCount { Set ${seg} = ${req}.GetSegmentAt(${i})  If (${seg}.Name = "${a.copy}") { Set ${text} = ${seg}.OutputToString()  Quit } }`,
+      `${ind}If (${text} '= "") {`,
+    );
+    const body = `${ind}${T}`;
+    lines.push(`${body}Set ${made} = ##class(EnsLib.HL7.Segment).ImportFromString("${a.as}"_$EXTRACT(${text},4,*),.${sc},${req}.Separators)`);
+    if (style.writes !== "unchecked") lines.push(`${body}$$$ThrowOnError(${sc})`);
+    if (a.setId !== false) {
+      lines.push(
+        `${body}Set ${max} = 0`,
+        `${body}For ${i}=1:1:${out}.SegCount { Set ${seg} = ${out}.GetSegmentAt(${i})  If (${seg}.Name = "${a.as}") && (+${seg}.GetValueAt(1) > ${max}) { Set ${max} = +${seg}.GetValueAt(1) } }`,
+        `${body}${check(`${made}.SetValueAt(${max} + 1,1)`)}`,
+      );
+    }
+    lines.push(`${body}${check(`${out}.AppendSegment(${made})`)}`, `${ind}}`);
+    notes.push(
+      `${describeAppend(a)}: added as the LAST segment of ${out}; nothing is added when ${req} has no ${a.copy}. ` +
+        `The text keeps ${req}'s separators.`,
+    );
+  }
   lines.push(`${ind}${END}`);
 
   for (const name of indexed) {
@@ -454,7 +528,7 @@ export function overlayClass(
   const anchor = findAnchor(baseText, o.method ?? "OnRequest", o.anchor);
   if ("error" in anchor) problems.push(anchor.error);
   if (problems.length > 0 || "error" in anchor) return { problems, notes: [] };
-  if (o.changes.length === 0) return { text: baseText, problems: [], notes: ["No changes yet. The class is the base, unchanged."], anchor };
+  if (o.changes.length === 0 && (o.appends ?? []).length === 0) return { text: baseText, problems: [], notes: ["No changes yet. The class is the base, unchanged."], anchor };
   const g = generate(o, anchor, schema, baseText, opts.style, opts.changesFile);
   return { text: applyRegion(baseText, anchor, g.lines), problems: [], notes: g.notes, anchor, region: g.lines };
 }

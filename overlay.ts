@@ -195,7 +195,7 @@ if (import.meta.main) {
     } catch (e) {
       die([(e as Error).message]);
     }
-    process.stderr.write(`\n  class    ${s.basePath}\n  changes  ${s.changesPath} (${s.overlay.changes.length})\n  doctype  ${s.overlay.docType}\n`);
+    process.stderr.write(`\n  class    ${s.basePath}\n  changes  ${s.changesPath} (${s.overlay.changes.length} field change(s), ${(s.overlay.appends ?? []).length} segment(s) added)\n  doctype  ${s.overlay.docType}\n`);
     const sc = loadSchema(s);
     if (!sc.schema) die([sc.error!]);
     process.stderr.write(`  schema   ${sc.schema.segments.size} segments, from ${sc.from}\n\n`);
@@ -206,7 +206,7 @@ if (import.meta.main) {
 
     process.stdout.write(`CLASS CHANGES\n`);
     for (const d of r.classDiff!) if (d.op !== " ") process.stdout.write(`${d.op} ${d.text}\n`);
-    if (s.overlay.changes.length === 0) process.stdout.write(`  (none -- add changes to ${basename(s.changesPath)}, or use: bun overlay.ts gui ...)\n`);
+    if (s.overlay.changes.length === 0 && (s.overlay.appends ?? []).length === 0) process.stdout.write(`  (none -- add changes to ${basename(s.changesPath)}, or use: bun overlay.ts gui ...)\n`);
     process.stdout.write(`\nWHAT THE NEW CODE DOES\n${r.notes.map((n) => `  ${n}`).join("\n")}\n`);
 
     if (run) {

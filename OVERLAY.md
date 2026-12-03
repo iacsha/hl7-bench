@@ -63,6 +63,36 @@ The class name inside `OrigClass.modified.cls` is unchanged, so it imports
 over the original in Studio. Review it there like any change: the diff is the
 marked block and nothing else.
 
+## Adding a whole segment
+
+Some changes aren't a field. "Send the order's OBR too, as the last OBX" is a
+whole segment, copied from the message that arrived onto the end of the one the
+class sends.
+
+On the page, **+ add segment**: *copy segment* `OBR`, *deliver as* `OBX`. Leave
+*number it next* ticked, and field 1 becomes the highest OBX-1 already in the
+outgoing message, plus one (`OBX|45|` after OBX 44). Untick it to keep the
+source's own field 1. In the changes file it is:
+
+```json
+"appends": [ { "copy": "OBR", "as": "OBX", "note": "Receiver wants the order as the last OBX" } ]
+```
+
+What the generated code does, so nothing surprises you in the diff:
+
+- It finds the **first** OBR by walking the incoming message's segments by
+  name, not by a schema path. So it works when the class reads one DocType and
+  sends another (a DFT in, an MDM out), and when the OBR sits inside a group.
+- It copies the segment's text **whole**: every field, at its own number. Only
+  the segment id changes, and field 1 when *number it next* is on. Fields past
+  the end of the target segment's schema (OBX stops at 25 in 2.5) are kept.
+- It adds the segment at the **end** of the outgoing message, after the field
+  changes. A message with no OBR gets nothing added.
+- The text keeps the incoming message's separators. That only matters if the
+  two messages use different ones, which is rare.
+
+The run shows it in *Fields changed* as `OBX(45) (segment added)`.
+
 ## Without the page
 
 ```powershell
