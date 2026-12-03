@@ -6,3 +6,5 @@
 # Everything else is ordinary source.
 * text=auto eol=lf
 *.md text eol=lf
+# Batch files must keep CRLF: cmd.exe misreads labels and blocks in an LF-only file.
+*.cmd -text

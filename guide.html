@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hl7-bench guide</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #1d232b; --muted: #5b6573; --line: #d9dee5;
+  --accent: #2f6fdb; --accent-ink: #ffffff; --soft: #eef3fc;
+  --ok-bg: #e3f4e6; --ok-ink: #145c2a; --bad-bg: #fde8e8; --bad-ink: #8a1c1c; --warn-bg: #fff4d6; --warn-ink: #6b4b00;
+  --add: #e6f6ea; --del: #fbe9e9;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --panel: #1c2027; --ink: #e3e7ee; --muted: #9aa4b2; --line: #313844;
+    --accent: #6c9cf0; --accent-ink: #0d1420; --soft: #1f2a3d;
+    --ok-bg: #173622; --ok-ink: #9be0ae; --bad-bg: #3d1a1a; --bad-ink: #f3a3a3; --warn-bg: #3a3014; --warn-ink: #f0d58a;
+    --add: #15301d; --del: #3a1b1b;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+header { padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: baseline; }
+header h1 { font-size: 16px; margin: 0 8px 0 0; }
+header a { color: var(--accent); }
+.kv { color: var(--muted); font-size: 12.5px; }
+.kv b { color: var(--ink); font-family: var(--mono); font-size: 12px; font-weight: 600; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px 20px; align-items: start; max-width: 1400px; }
+@media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+.steps { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+section h2 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 10px; align-items: center; }
+.n { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; align-items: center; justify-content: center; font-size: 13px; background: var(--soft); color: var(--accent); font-weight: 700; flex: none; }
+.n.done { background: var(--ok-bg); color: var(--ok-ink); }
+.does { color: var(--muted); margin: 0 0 10px; }
+.row { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: center; margin: 8px 0; }
+.row label { color: var(--muted); font-size: 13px; }
+select, input[type=text], textarea { font: 13px var(--mono); padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); width: 100%; }
+textarea { min-height: 70px; resize: vertical; }
+.actions { display: flex; gap: 8px; margin: 10px 0 2px; flex-wrap: wrap; align-items: center; }
+button.btn { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.btn:disabled { opacity: .5; cursor: default; }
+button.link { border: none; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; font-size: 12.5px; }
+.drop { border: 2px dashed var(--line); border-radius: 8px; padding: 16px; text-align: center; color: var(--muted); }
+.drop.over { border-color: var(--accent); background: var(--soft); color: var(--ink); }
+.msg { border-radius: 6px; padding: 7px 10px; margin-top: 8px; font-size: 13px; white-space: pre-wrap; }
+.msg.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.msg.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.msg.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.msg:empty { display: none; }
+ol.check { margin: 6px 0 0 18px; padding: 0; }
+ol.check li { margin: 4px 0; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+aside h2 { font-size: 15px; margin: 0 0 6px; }
+.rev { border-top: 1px solid var(--line); padding: 6px 0; font-size: 13px; }
+.rev .meta { color: var(--muted); font-size: 12px; }
+.chg { font-size: 12.5px; font-family: var(--mono); }
+.chg .st { color: var(--muted); display: inline-block; width: 64px; font-family: system-ui, sans-serif; }
+pre.diff { font: 12px/1.45 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; max-height: 50vh; overflow: auto; white-space: pre; margin: 8px 0 0; }
+pre.diff .a { background: var(--add); display: block; }
+pre.diff .d { background: var(--del); display: block; }
+pre.diff .h { color: var(--accent); display: block; }
+a.go { display: inline-block; text-decoration: none; padding: 8px 16px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.hint { color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>hl7-bench guide</h1>
+  <span class="kv">Change a class somebody else wrote, step by step</span>
+  <span class="kv">workspace <b id="root">…</b></span>
+  <a href="/">all tools</a>
+</header>
+
+<main>
+<div class="steps">
+
+<section id="s1">
+  <h2><span class="n" id="n1">1</span> Bring in their class and a message</h2>
+  <p class="does">Export the class from Studio (Tools, Export, as <code>.cls</code>) and drop it here with one real message the class handles. They are saved in the workspace's <code>prod</code> folder.</p>
+  <div class="drop" id="drop">Drop a <code>.cls</code>, <code>.hl7</code> or schema <code>.xml</code> here, or <button class="link" id="pick">choose files</button>
+    <input type="file" id="picker" multiple hidden accept=".cls,.hl7,.txt,.xml,.json"></div>
+  <div class="row"><label>or paste a message</label><textarea id="paste" placeholder="MSH|^~\&amp;|..."></textarea></div>
+  <div class="actions"><input type="text" id="paste-name" placeholder="sample.hl7" style="max-width:220px"><button class="btn" id="paste-save">Save message</button></div>
+  <div class="row"><label>their class</label><select id="cls"></select></div>
+  <div class="row"><label>message</label><select id="hl7"></select></div>
+  <div class="msg" id="m1"></div>
+</section>
+
+<section id="s2">
+  <h2><span class="n" id="n2">2</span> Check this PC's IRIS</h2>
+  <p class="does">The change runs their class twice in your local IRIS, before and after. That IRIS needs the schema the messages use, or every field reads empty.</p>
+  <div class="msg" id="engine">Checking the engine…</div>
+  <div class="row"><label>schema category</label><select id="cat"></select></div>
+  <div class="row"><label>message structure</label><select id="struct"></select></div>
+  <div class="msg" id="m2"></div>
+  <p class="hint" id="schema-help" hidden>Missing? In the namespace that has it (DEV): Management Portal, Interoperability, Interoperate, HL7 v2.x, HL7 v2.x Schema Structures, choose the category, Export. Drop the <code>.xml</code> in step 1 and it is loaded here.</p>
+</section>
+
+<section id="s3">
+  <h2><span class="n" id="n3">3</span> Save a starting revision</h2>
+  <p class="does">Record their class exactly as it came out of PROD, before anything changes. Then every later revision shows only your change.</p>
+  <div class="msg" id="m3"></div>
+  <div class="actions"><input type="text" id="note3" placeholder="Their class as exported from PROD"><button class="btn primary" id="save3">Save revision</button></div>
+</section>
+
+<section id="s4">
+  <h2><span class="n" id="n4">4</span> Make the change</h2>
+  <p class="does">Opens the change page with this class, message and DocType. Add changes or segments, Run in IRIS, check the fields that changed, then Save. Saving writes <code>&lt;Class&gt;.modified.cls</code> next to their class.</p>
+  <div class="actions"><button class="btn primary" id="open">Open the change page</button><span class="hint" id="open-note"></span></div>
+  <div class="msg" id="m4"></div>
+</section>
+
+<section id="s5">
+  <h2><span class="n" id="n5">5</span> Save the change as a revision</h2>
+  <p class="does">What changed since the last revision, then a note that says what and why.</p>
+  <div id="changed"></div>
+  <pre class="diff" id="diff5" hidden></pre>
+  <div class="actions"><input type="text" id="note5" placeholder="What changed and why"><button class="btn primary" id="save5">Save revision</button></div>
+  <div class="msg" id="m5"></div>
+</section>
+
+<section id="s6">
+  <h2><span class="n" id="n6">6</span> Deploy</h2>
+  <p class="does">The modified class keeps the class name, so it imports over the original.</p>
+  <ol class="check">
+    <li>Studio, connected to DEV: Tools, Import Local, pick <code id="modname">&lt;Class&gt;.modified.cls</code>. Compile.</li>
+    <li>Resend one message to the process. In the Message Viewer, check the outgoing message has the change.</li>
+    <li>The Studio diff against the old class should be the marked <code>hl7-bench changes</code> block and nothing else.</li>
+    <li>Promote to QA and PROD the usual way.</li>
+    <li>Save a revision here: "Deployed to DEV" (and later "Promoted to PROD").</li>
+  </ol>
+</section>
+
+</div>
+
+<aside>
+  <h2>History</h2>
+  <div class="hint" id="git"></div>
+  <div class="actions" id="start-box" hidden><button class="btn primary" id="start">Start history for this folder</button></div>
+  <div id="revs"></div>
+  <pre class="diff" id="revdiff" hidden></pre>
+</aside>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const H = { "content-type": "application/json", "x-hl7-bench": "1" };
+const post = async (path, body) => (await fetch(path, { method: "POST", headers: H, body: JSON.stringify(body ?? {}) })).json();
+const get = async (path) => (await fetch(path)).json();
+const keep = { get(k) { try { return localStorage.getItem("hlb." + k) || ""; } catch { return ""; } }, set(k, v) { try { localStorage.setItem("hlb." + k, v); } catch {} } };
+const say = (id, text, kind) => { const el = $(id); el.textContent = text || ""; el.className = "msg" + (text ? " " + (kind || "ok") : ""); };
+const done = (n, on) => $("n" + n).classList.toggle("done", !!on);
+
+// ---- files -----------------------------------------------------------------
+let files = [];
+async function loadFiles() {
+  const r = await get("/files");
+  files = r.files;
+  const fill = (sel, kind, key) => {
+    const want = keep.get(key);
+    const list = files.filter((f) => f.kind === kind && !(kind === "class" && /\.modified\.cls$/i.test(f.file)));
+    sel.innerHTML = list.length ? list.map((f) => `<option ${f.file === want ? "selected" : ""}>${esc(f.file)}</option>`).join("") : `<option value="">(none yet: drop one above)</option>`;
+  };
+  fill($("cls"), "class", "cls");
+  fill($("hl7"), "message", "hl7");
+  done(1, $("cls").value && $("hl7").value);
+  $("modname").textContent = $("cls").value ? $("cls").value.replace(/\.cls$/i, ".modified.cls") : "<Class>.modified.cls";
+}
+$("cls").onchange = () => { keep.set("cls", $("cls").value); loadFiles(); };
+$("hl7").onchange = () => { keep.set("hl7", $("hl7").value); };
+
+async function upload(name, text) {
+  if (/\.xml$/i.test(name)) return importSchema(name, text);
+  let r = await post("/upload", { name, text });
+  if (r.exists && confirm(`${r.file} already exists. Replace it?`)) r = await post("/upload", { name, text, overwrite: true });
+  if (!r.ok) { say("m1", r.error, "bad"); return; }
+  if (/\.cls$/i.test(name)) keep.set("cls", r.file); else keep.set("hl7", r.file);
+  say("m1", `Saved ${r.file}.`);
+  await loadFiles();
+  refreshHistory();
+}
+async function readFiles(list) { for (const f of list) await upload(f.name, await f.text()); }
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); readFiles([...e.dataTransfer.files]); });
+$("pick").onclick = () => $("picker").click();
+$("picker").onchange = () => readFiles([...$("picker").files]);
+$("paste-save").onclick = () => {
+  const text = $("paste").value.trim();
+  if (!text.startsWith("MSH")) { say("m1", "A message starts with MSH.", "bad"); return; }
+  let name = $("paste-name").value.trim() || "sample.hl7";
+  if (!/\.(hl7|txt)$/i.test(name)) name += ".hl7";
+  upload(name, text.replace(/\r?\n/g, "\r") + "\r");
+};
+
+// ---- engine and DocType ----------------------------------------------------
+async function loadEngine() {
+  const e = await get("/setup/engine");
+  if (!e.ok) { say("engine", `Engine: ${e.label}, namespace ${e.namespace}. ${e.error}`, "bad"); return; }
+  say("engine", `Engine OK: ${e.label}, namespace ${e.namespace}${e.version ? ". " + e.version.split(" (")[0] : ""}.`);
+  await loadCategories();
+}
+async function loadCategories(select) {
+  const r = await get("/setup/categories");
+  if (r.error) { say("m2", r.error, "bad"); return; }
+  const want = select || keep.get("cat");
+  $("cat").innerHTML = `<option value="">(choose)</option>` + r.categories.map((c) => `<option ${c.name === want ? "selected" : ""} value="${esc(c.name)}">${esc(c.name)}${c.stock ? "" : "  (site)"}</option>`).join("");
+  await loadStructures();
+}
+async function loadStructures() {
+  const cat = $("cat").value;
+  keep.set("cat", cat);
+  if (!cat) { $("struct").innerHTML = ""; checkDocType(); return; }
+  const r = await get("/setup/structures?cat=" + encodeURIComponent(cat));
+  const want = keep.get("struct");
+  $("struct").innerHTML = r.structures.map((s) => `<option ${s === want ? "selected" : ""}>${esc(s)}</option>`).join("");
+  checkDocType();
+}
+async function checkDocType() {
+  const dt = docType();
+  keep.set("struct", $("struct").value);
+  $("schema-help").hidden = true;
+  if (!dt) { say("m2", "Choose the schema category the messages use (the Business Service's MessageSchemaCategory) and the structure (MSH-9 type and event, e.g. DFT_P03).", "warn"); done(2, false); return; }
+  const r = await get("/setup/doctype?dt=" + encodeURIComponent(dt));
+  if (r.error || !r.segments) { say("m2", r.error || `${dt} has no structure in this namespace.`, "bad"); $("schema-help").hidden = false; done(2, false); return; }
+  say("m2", `${dt}: ${r.segments} segment paths known. Ready.`);
+  done(2, true);
+}
+const docType = () => ($("cat").value && $("struct").value ? `${$("cat").value}:${$("struct").value}` : "");
+$("cat").onchange = loadStructures;
+$("struct").onchange = checkDocType;
+async function importSchema(name, xml) {
+  say("m2", `Loading ${name} into this IRIS…`, "warn");
+  const r = await post("/setup/import-schema", { xml });
+  if (!r.ok) { say("m2", r.error, "bad"); return; }
+  say("m2", `Loaded ${r.categories.join(", ") || name}.`);
+  await loadCategories(r.categories[0]);
+}
+
+// ---- the change page ---------------------------------------------------------
+$("open").onclick = async () => {
+  const values = { class: $("cls").value, message: $("hl7").value, doctype: docType() };
+  if (!values.class || !values.message) { say("m4", "Pick their class and a message in step 1.", "bad"); return; }
+  if (!values.doctype) { say("m4", "Pick the DocType in step 2.", "bad"); return; }
+  const running = await get("/running");
+  const live = running.find((r) => r.tool === "overlay-gui");
+  if (live) {
+    if (!confirm("The change page is already open for another class or message. Stop it and open this one?")) { if (live.url) window.open(live.url, "_blank"); return; }
+    await post("/stop", { id: live.id });
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  say("m4", "Starting the change page…", "warn");
+  const res = await fetch("/run", { method: "POST", headers: H, body: JSON.stringify({ tool: "overlay-gui", values }) });
+  if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); say("m4", j.error || "Could not start it.", "bad"); return; }
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let text = "";
+  for (;;) {
+    const { value, done: end } = await reader.read();
+    if (end) { say("m4", "The change page stopped before it started:\n" + text.replace(/^(RUN|CMD)\|.*\n/gm, "").slice(-1500), "bad"); return; }
+    text += dec.decode(value, { stream: true });
+    const m = /(http:\/\/127\.0\.0\.1:\d+)/.exec(text.replace(/^CMD\|.*$/m, ""));
+    if (m) {
+      $("m4").className = "msg ok";
+      $("m4").innerHTML = `Open: <a class="go" href="${m[1]}" target="_blank" rel="noopener">${m[1]}</a> <span class="hint">It stays open until you stop it on the all tools page.</span>`;
+      window.open(m[1], "_blank");
+      done(4, true);
+      drain(reader);
+      return;
+    }
+  }
+};
+async function drain(reader) { try { for (;;) { const { done: end } = await reader.read(); if (end) break; } } catch {} }
+
+// ---- history -------------------------------------------------------------------
+async function refreshHistory() {
+  const s = await get("/vcs");
+  $("git").textContent = s.git ? `git: ${s.git}` : (s.error || "");
+  $("start-box").hidden = !s.git || s.started;
+  for (const id of ["save3", "save5"]) $(id).disabled = !s.started;
+  if (!s.git) { say("m3", s.error, "bad"); return; }
+  if (!s.started) { say("m3", "History is not started in this folder yet. Start it on the right.", "warn"); $("revs").innerHTML = ""; done(3, false); return; }
+  const imported = s.revisions.some((r) => /PROD|export/i.test(r.note)) || s.revisions.length > 1;
+  done(3, imported);
+  say("m3", s.changed.length ? `${s.changed.length} file(s) changed since the last revision.` : `Up to date: ${s.revisions[0]?.note ?? ""}`, s.changed.length ? "warn" : "ok");
+  $("changed").innerHTML = s.changed.length
+    ? s.changed.map((c) => `<div class="chg"><span class="st">${esc(c.state)}</span>${esc(c.file)} <button class="link" data-diff="${esc(c.file)}">show</button></div>`).join("")
+    : `<p class="hint">Nothing changed since the last revision.</p>`;
+  $("changed").querySelectorAll("[data-diff]").forEach((b) => b.onclick = async () => showDiff("diff5", await post("/vcs/diff", { file: b.dataset.diff })));
+  done(5, s.revisions.length > 1 && !s.changed.length);
+  $("revs").innerHTML = s.revisions.map((r) => `<div class="rev"><div>${esc(r.note)}</div><div class="meta">${esc(new Date(r.date).toLocaleString())} · ${esc(r.author)} · <span class="mono">${esc(r.id.slice(0, 7))}</span> · <button class="link" data-show="${esc(r.id)}">what changed</button></div></div>`).join("");
+  $("revs").querySelectorAll("[data-show]").forEach((b) => b.onclick = async () => showDiff("revdiff", await post("/vcs/diff", { from: b.dataset.show }), b.dataset.show));
+}
+function showDiff(id, r, rev) {
+  const el = $(id);
+  el.hidden = false;
+  if (!r.ok) { el.textContent = r.error; return; }
+  const files = new Set();
+  el.innerHTML = (r.text || "(no difference)").split("\n").map((l) => {
+    const f = /^diff --git a\/(.+?) b\//.exec(l); if (f) files.add(f[1]);
+    const c = l.startsWith("+") && !l.startsWith("+++") ? "a" : l.startsWith("-") && !l.startsWith("---") ? "d" : l.startsWith("@@") || l.startsWith("diff ") ? "h" : "";
+    return c ? `<span class="${c}">${esc(l)}</span>` : esc(l) + "\n";
+  }).join("");
+  if (rev && files.size) {
+    const box = document.createElement("div");
+    box.className = "actions";
+    box.innerHTML = [...files].map((f) => `<button class="btn" data-restore="${esc(f)}">Put ${esc(f)} back as before this</button>`).join("");
+    el.after(box);
+    box.querySelectorAll("[data-restore]").forEach((b) => b.onclick = async () => {
+      if (!confirm(`Put ${b.dataset.restore} back the way it was before revision ${rev.slice(0, 7)}? The file changes now; nothing is saved until you save a revision.`)) return;
+      const x = await post("/vcs/restore", { rev: rev + "~1", file: b.dataset.restore });
+      alert(x.ok ? "Done. It shows as changed in step 5." : x.error);
+      box.remove();
+      refreshHistory();
+    });
+  }
+}
+$("start").onclick = async () => { const r = await post("/vcs/start"); if (!r.ok) alert(r.error); refreshHistory(); };
+async function saveRev(noteId, msgId) {
+  const r = await post("/vcs/save", { note: $(noteId).value });
+  say(msgId, r.ok ? `Saved revision ${r.id.slice(0, 7)}.` : r.error, r.ok ? "ok" : "bad");
+  if (r.ok) $(noteId).value = "";
+  refreshHistory();
+}
+$("save3").onclick = () => { if (!$("note3").value.trim()) $("note3").value = `Their class as exported from PROD: ${$("cls").value}`; saveRev("note3", "m3"); };
+$("save5").onclick = () => saveRev("note5", "m5");
+
+(async () => {
+  const t = await get("/tools");
+  $("root").textContent = t.root;
+  await loadFiles();
+  refreshHistory();
+  loadEngine();
+})();
+</script>
+</body>
+</html>

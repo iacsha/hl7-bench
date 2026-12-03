@@ -20,6 +20,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
 
 import { TOOLS, allowed, build, serverUrl, toolById, type Values } from "./home-tools";
+import { guideRoute } from "./guide-routes";
 
 const BENCH = import.meta.dir;
 const ROOT = process.cwd();
@@ -185,6 +186,8 @@ const server = Bun.serve({
       try { r.proc.kill(); } catch { /* gone */ }
       return json({ ok: true });
     }
+    const guided = await guideRoute(req, url, ROOT, BENCH);
+    if (guided) return guided;
     return new Response("Not found", { status: 404 });
   },
 });
