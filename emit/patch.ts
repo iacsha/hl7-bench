@@ -79,7 +79,7 @@ function finish(head: string[], body: string[], tail: string[]): string {
   const b = S.mappingTry ? body : body.map((l) => l.replace(/^\t/, ""));
   return layout(S, [...head, ...b, ...tail].join("\n"));
 }
-import { seedGuarded, fieldOf, type Spec, type Block, type Row, type KeySource } from "../spec";
+import { refuseSeedFrom, seedGuarded, fieldOf, type Spec, type Block, type Row, type KeySource } from "../spec";
 
 const T = "\t";
 
@@ -186,6 +186,7 @@ const key = (i: number) => `k${i + 1}`;
 // ---------------------------------------------------------------------------
 
 export function emitPatch(specIn: Spec, collect?: BareRefs, style: Style = loadStyle()): string {
+  refuseSeedFrom(specIn, "patch");
   const spec = begin(specIn, style);
   const proc = spec.iris.process!;
   const st = newState(spec, collect);

@@ -473,6 +473,25 @@ export interface Block {
    * the head it is supposed to extend. `validate()` refuses the pair.
    */
   wholeSegment?: true;
+  /**
+   * With `wholeSegment`: seed from the first source segment of THIS id instead
+   * of the block's own, renamed to the block's id. Every field keeps its
+   * number; only the segment name changes. The rows then overwrite on top.
+   *
+   * The case it exists for: a receiver that wants the order's OBR carried as
+   * one more OBX at the end of an MDM, "OBR|1|..." delivered as "OBX|45|...".
+   * Enumerating the fields instead stops at whatever the target segment's
+   * schema defines (OBX ends at OBX-25 in 2.5, an OBR runs to OBR-50), and the
+   * fields past that would be dropped without a word. A whole-segment write
+   * carries the text as it is.
+   *
+   * It may be combined with `continuesNumbering`, which is the point: the
+   * copy is one more occurrence after an earlier block's, and its set id comes
+   * from a `counter()` row. Not with `repeat` (one copy, from the first source
+   * occurrence) and not for MSH on either side. Built for the bench and the
+   * inline and build process; the DTL, patch and BridgeLink backends refuse it.
+   */
+  seedFrom?: string;
   repeat?: Repeat;
   rows: Row[];
   note?: string;
@@ -491,7 +510,8 @@ export interface Block {
  */
 export function seedGuarded(spec: Spec, block: Block): boolean {
   if (!block.wholeSegment || block.repeat || block.id === "MSH") return false;
-  return !(spec.iris?.alwaysPresent ?? []).includes(block.id);
+  // The claim is about the SOURCE segment, so a seedFrom block asks about that.
+  return !(spec.iris?.alwaysPresent ?? []).includes(block.seedFrom ?? block.id);
 }
 
 /** A source field worth documenting whether or not it is mapped. */
@@ -1678,6 +1698,35 @@ export function validate(given: Spec, engine?: Engine): string[] {
       }
     }
 
+    // seedFrom is a seed from another segment, renamed. It only means something
+    // on a seeded HL7 block that runs once.
+    if (block.seedFrom !== undefined) {
+      const sf = block.seedFrom;
+      if (!block.wholeSegment) {
+        problems.push(
+          `${block.id}: seedFrom "${sf}" without wholeSegment. seedFrom names where the ` +
+            `whole-segment seed comes from; add wholeSegment: true.`,
+        );
+      }
+      if (!/^[A-Z][A-Z0-9]{2}$/.test(sf)) {
+        problems.push(`${block.id}: seedFrom "${sf}" is not a segment id.`);
+      } else if (sf === block.id) {
+        problems.push(`${block.id}: seedFrom "${sf}" is the block's own id. Drop seedFrom; wholeSegment already copies ${sf}.`);
+      }
+      if (sf === "MSH" || block.id === "MSH") {
+        problems.push(
+          `${block.id}: seedFrom with MSH on either side. MSH numbers its fields one off ` +
+            `from every other segment, so the rename would shift every field.`,
+        );
+      }
+      if (block.repeat) {
+        problems.push(
+          `${block.id}: seedFrom with repeat. seedFrom copies the first source ${sf} once; ` +
+            `a repeat would deliver that same copy for every occurrence.`,
+        );
+      }
+    }
+
     // A seed is the identity copy and nothing else. The three refusals below
     // are the three ways it can be written to look right and deliver wrong.
     if (block.wholeSegment) {
@@ -1706,8 +1755,9 @@ export function validate(given: Spec, engine?: Engine): string[] {
       // occurrence of its own: the seed would read the FIRST source segment of
       // that id into occurrence n+1. Both backends agree about it, and both are
       // wrong in the same way -- the extra segment is a duplicate of the first
-      // one wearing a later set id, which reads as real data.
-      if (block.continuesNumbering) {
+      // one wearing a later set id, which reads as real data. seedFrom is the
+      // exception: its source is another segment, and one copy is the intent.
+      if (block.continuesNumbering && !block.seedFrom) {
         problems.push(
           `${block.id}: wholeSegment with continuesNumbering. The extra occurrence has no ` +
             `source occurrence of its own, so the seed would copy the FIRST source ${block.id} ` +
@@ -2083,4 +2133,20 @@ function earlierWriter(spec: Spec, inBlock: Block, row: Row, target: string): Bl
     }
   }
   return undefined;
+}
+
+/**
+ * Throw when a spec uses `seedFrom` and the backend about to emit it has no
+ * rename. The bench and the inline and build process carry it; a DTL, a patch
+ * class or a BridgeLink channel would copy the wrong segment, or none, without
+ * a word, so they stop here instead.
+ */
+export function refuseSeedFrom(spec: Spec, backend: string): void {
+  const using = spec.blocks.filter((b) => b.seedFrom !== undefined).map((b) => `${b.id} (from ${b.seedFrom})`);
+  if (using.length > 0) {
+    throw new Error(
+      `seedFrom is not built for the ${backend} backend: ${using.join(", ")}. ` +
+        `Emit an inline or build process (iris.process.transform "inline" or "build") instead.`,
+    );
+  }
 }

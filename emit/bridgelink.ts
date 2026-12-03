@@ -45,6 +45,7 @@ import {
   emptyTables, parsePath, seedGuarded, describeSelect, describeFold,
   type Spec, type Source, type Step, type Row, type Block, type Select,
   sourceFormat, targetFormat, inRecord, type Format,
+  refuseSeedFrom,
 } from "../spec";
 import { parseXmlPath, rootOf, type XStep } from "../xml";
 
@@ -1390,6 +1391,7 @@ function tablesLiteral(spec: Spec, tables: string[]): string[] {
 /** The whole transformer step, ready to paste into the channel. */
 export function emitBridgelink(spec: Spec): string {
   assertRunnable(spec, "bridgelink");
+  refuseSeedFrom(spec, "BridgeLink");
 
   const bl = spec.bridgelink!;
   const used = kindsUsed(spec);

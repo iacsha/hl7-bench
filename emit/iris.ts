@@ -30,6 +30,7 @@ import {
 import {
   emptyTables, gateTables, segmentOf, seedGuarded,
   type Spec, type Source, type Step, type Row, type Block, type CommentLevel, type Unmapped,
+  refuseSeedFrom,
 } from "../spec";
 import { fingerprint } from "../fingerprint";
 
@@ -1242,6 +1243,7 @@ function referencedTables(spec: Spec): string[] {
 
 export function emitIris(spec: Spec, collect?: BareRefs): string {
   assertRunnable(spec);
+  refuseSeedFrom(spec, "DTL");
 
   const st: State = newState(spec, collect);
   const notes = irisComments(spec);

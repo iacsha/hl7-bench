@@ -339,7 +339,7 @@ export function blankSegment(id: string, d: Delims): Rec {
  * creates the segment anyway.
  */
 export function seedSource(ctx: Ctx, block: Block): Rec | undefined {
-  return ctx.current ?? ctx.msg.seg(block.id);
+  return ctx.current ?? ctx.msg.seg(block.seedFrom ?? block.id);
 }
 
 /**
@@ -352,6 +352,7 @@ export function seedSource(ctx: Ctx, block: Block): Rec | undefined {
 export function startSegment(ctx: Ctx, block: Block): Rec {
   if (!block.wholeSegment) return blankSegment(block.id, ctx.msg.delims);
   const src = seedSource(ctx, block);
+  if (src && block.seedFrom) return (src as Segment).renamed(block.id);
   return src ? src.clone() : blankSegment(block.id, ctx.msg.delims);
 }
 
@@ -716,7 +717,7 @@ function runCore(spec: Spec, msg: Doc): { result: RunResult; out: Rec[] } {
     // Only the plain block needs this. A repeat already does it by
     // construction -- no source occurrence means no iteration and no segment.
     if (seedGuarded(spec, block) && !seedSource(ctx, block)) {
-      result.notes.push(`${block.id}: source carries no ${block.id}, segment not delivered`);
+      result.notes.push(`${block.id}: source carries no ${block.seedFrom ?? block.id}, segment not delivered`);
       return;
     }
     // An unguarded seed (MSH, or `alwaysPresent`) is a claim that the segment
@@ -726,7 +727,7 @@ function runCore(spec: Spec, msg: Doc): { result: RunResult; out: Rec[] } {
     // because this line is the only place that failure is visible.
     if (block.wholeSegment && !block.repeat && !seedSource(ctx, block)) {
       result.notes.push(
-        `${block.id}: listed in iris.alwaysPresent, but source carries no ${block.id}. ` +
+        `${block.seedFrom ?? block.id}: listed in iris.alwaysPresent, but source carries no ${block.seedFrom ?? block.id}. ` +
           `IRIS would deliver a segment with no id here.`,
       );
     }

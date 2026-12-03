@@ -120,7 +120,7 @@ export function trace(spec: Spec, msg: Doc, opts: TraceOptions = {}): string {
       rows.push([
         block.id,
         "(whole segment)",
-        `${block.id} copied whole`,
+        (block.seedFrom ? `${block.seedFrom} copied whole as ${block.id}` : `${block.id} copied whole`),
         show(seedCells(src).raw),
         "",
         seedCells(src).passed,
@@ -225,7 +225,7 @@ export function grid(spec: Spec, msg: Doc, opts: TraceOptions = {}): Sheet[] {
       const src = seedSource(ctx, block);
       rows.push([
         block.id, occurrence, block.group ?? "", "(whole segment)", "",
-        "", `${block.id} copied whole`, show(seedCells(src).raw), "",
+        "", (block.seedFrom ? `${block.seedFrom} copied whole as ${block.id}` : `${block.id} copied whole`), show(seedCells(src).raw), "",
         seedCells(src).passed,
         block.note ?? "",
       ]);

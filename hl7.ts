@@ -153,6 +153,16 @@ export class Segment {
     return new Segment(this.id, [...this.parts], this.d);
   }
 
+  /**
+   * A copy of this segment under another id: every field kept at its number,
+   * only the name changes. Not for MSH on either side, whose field numbers
+   * are one off from its array.
+   */
+  renamed(id: string): Segment {
+    if (this.isMSH || id === "MSH") throw new Error(`renamed: MSH cannot be renamed to or from (${this.id} to ${id})`);
+    return new Segment(id, [id, ...this.parts.slice(1)], this.d);
+  }
+
   toString(): string {
     return this.parts.join(this.d.field);
   }

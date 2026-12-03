@@ -293,10 +293,27 @@ function write(
  * A seed that finds nothing still writes, because `run.ts` still delivers the
  * segment. It is the silent case, so it is also the one the log names.
  */
+/**
+ * The value a seed writes. For `seedFrom` that is the source segment's text with
+ * its id swapped: a segment id is always three characters, so everything from
+ * the fourth on -- the field separator and every field -- is kept as it came.
+ */
+function seedValue(block: Block, value: string): string {
+  return block.seedFrom ? `${os(block.id)}_$EXTRACT(${value},4,*)` : value;
+}
+
+/** The one-line note for a seedFrom block, in every comment style. */
+function seedFromNote(block: Block, indent: string): string[] {
+  return block.seedFrom
+    ? [`${indent}// ${comment(block.id)}: the source ${comment(block.seedFrom)}, copied whole and renamed ${comment(block.id)}`]
+    : [];
+}
+
 function emitSeed(st: State, block: Block, scope: Scope, indent: string, out: string[]): void {
   if (!block.wholeSegment) return;
   const to = pathString(dtlSegment(block.id, scope.targetPrefix));
-  const braced = dtlSegment(block.id, scope.sourcePrefix, srcGroups(st));
+  const braced = dtlSegment(block.seedFrom ?? block.id, scope.sourcePrefix, srcGroups(st));
+  out.push(...seedFromNote(block, indent));
   noteBare(st, braced);
   out.push(
     ...osNotes(
@@ -309,10 +326,10 @@ function emitSeed(st: State, block: Block, scope: Scope, indent: string, out: st
       [`${comment(block.id)}: copied WHOLE, then overwritten below.`],
     ),
     ...(house
-      ? write(st.spec, HOUSE.value(`source.${braced}`), to, block.id, indent)
+      ? write(st.spec, seedValue(block, HOUSE.value(`source.${braced}`)), to, block.id, indent)
       : [
           `${indent}set ${SEED} = ${INLINE.value(`source.${braced}`)}`,
-          ...write(st.spec, SEED, to, `${block.id} (whole segment)`, indent),
+          ...write(st.spec, seedValue(block, SEED), to, `${block.id} (whole segment)`, indent),
         ]),
   );
 }
@@ -342,16 +359,17 @@ function emitGuardedSeedBlock(
   out: string[],
 ): void {
   const spec = st.spec;
-  const braced = dtlSegment(block.id, scope.sourcePrefix, srcGroups(st));
+  const braced = dtlSegment(block.seedFrom ?? block.id, scope.sourcePrefix, srcGroups(st));
   noteBare(st, braced);
   const from = D().value(`source.${braced}`);
   const to = pathString(dtlSegment(block.id, scope.targetPrefix));
   const inner = `${indent}    `;
+  out.push(...seedFromNote(block, indent));
 
   // House style: test the request, copy it, patch it. No seed variable, and no
   // warning for an optional segment the sender left out -- that is ordinary.
   if (house) {
-    out.push(`${indent}If (${from} '= "") {`, ...write(spec, from, to, block.id, inner));
+    out.push(`${indent}If (${from} '= "") {`, ...write(spec, seedValue(block, from), to, block.id, inner));
     for (const row of block.rows) emitRow(st, row, scope, inner, out);
     out.push(`${indent}}`);
     return;
@@ -375,7 +393,7 @@ function emitGuardedSeedBlock(
     ),
     `${indent}set ${SEED} = ${from}`,
     `${indent}if $LENGTH(${SEED}) {`,
-    ...write(spec, SEED, to, `${block.id} (whole segment)`, inner),
+    ...write(spec, seedValue(block, SEED), to, `${block.id} (whole segment)`, inner),
   );
 
   for (const row of block.rows) emitRow(st, row, scope, inner, out);
